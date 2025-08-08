@@ -1003,9 +1003,6 @@ static OtaErr_t processJobHandler( const OtaEventData_t * pEventData )
         retVal = processValidFileContext();
     }
 
-    /* Application callback for event processed. */
-    otaAgent.OtaAppCallback( OtaJobEventProcessed, ( const void * ) pEventData );
-
     return retVal;
 }
 
@@ -1271,9 +1268,6 @@ static OtaErr_t processDataHandler( const OtaEventData_t * pEventData )
             }
         }
     }
-
-    /* Application callback for event processed. */
-    otaAgent.OtaAppCallback( OtaJobEventProcessed, ( const void * ) pEventData );
 
     if( err != OtaErrNone )
     {
@@ -2779,17 +2773,10 @@ static void handleUnexpectedEvents( const OtaEventMsg_t * pEventMsg )
     switch( pEventMsg->eventId )
     {
         case OtaAgentEventReceivedJobDocument:
-
-            /* Let the application know to release buffer.*/
-            otaAgent.OtaAppCallback( OtaJobEventProcessed, ( const void * ) pEventMsg->pEventData );
-
+            /* Nothing to do here */
             break;
 
         case OtaAgentEventReceivedFileBlock:
-
-            /* Let the application know to release buffer.*/
-            otaAgent.OtaAppCallback( OtaJobEventProcessed, ( const void * ) pEventMsg->pEventData );
-
             /* File block was not processed, increment the statistics. */
             otaAgent.statistics.otaPacketsDropped++;
 
@@ -2899,6 +2886,9 @@ static void receiveAndProcessOtaEvent( void )
                  */
                 handleUnexpectedEvents( &eventMsg );
             }
+
+            /* Let the application know that the event has been processed. */
+            otaAgent.OtaAppCallback( OtaJobEventProcessed, ( const void * ) eventMsg.pEventData );
         }
     }
 }
