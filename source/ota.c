@@ -1238,18 +1238,18 @@ static OtaErr_t processDataHandler( const OtaEventData_t * pEventData )
         /* Let main application know activate event. */
         otaAgent.OtaAppCallback( OtaJobEventFail, &jobDoc );
     }
-    else
+    else if( result == IngestResultAccepted_Continue )
     {
-        if( result == IngestResultAccepted_Continue )
+        if( otaAgent.statistics.otaPacketsProcessed < UINT32_MAX )
         {
-            /* File block processed, increment the statistics. */
+            /* Last file block processed, increment the statistics. */
             otaAgent.statistics.otaPacketsProcessed++;
-
-            /* Reset the momentum counter since we received a good block. */
-            otaAgent.requestMomentum = 0;
-            /* We're actively receiving a file so update the job status as needed. */
-            err = otaControlInterface.updateJobStatus( &otaAgent, JobStatusInProgress, JobReasonReceiving, 0 );
         }
+
+        /* Reset the momentum counter since we received a good block. */
+        otaAgent.requestMomentum = 0;
+        /* We're actively receiving a file so update the job status as needed. */
+        err = otaControlInterface.updateJobStatus( &otaAgent, JobStatusInProgress, JobReasonReceiving, 0 );
 
         if( otaAgent.numOfBlocksToReceive > 1U )
         {
@@ -1267,6 +1267,10 @@ static OtaErr_t processDataHandler( const OtaEventData_t * pEventData )
                 LogWarn( ( "Failed to trigger requesting the next block: Unable to signal event=%d", eventMsg.eventId ) );
             }
         }
+    }
+    else
+    {
+        /* Ignore duplicate packets. */
     }
 
     if( err != OtaErrNone )
