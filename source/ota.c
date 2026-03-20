@@ -67,6 +67,8 @@
 
 /* Include firmware version struct definition. */
 #include "ota_appversion32.h"
+#include "esp_ota_ops.h"
+#include "esp_partition.h"
 
 
 /**
@@ -1481,6 +1483,21 @@ static bool otaClose( OtaFileContext_t * const pFileContext )
                 "file context address=0x%p",
                 ( void * ) pFileContext ) );
 
+    // Read block 0 from flash after Attempting to close OTA file context
+    const esp_partition_t *update_partition = esp_ota_get_next_update_partition(NULL);
+    uint8_t read_buffer[16];
+    esp_err_t err = esp_partition_read(update_partition, 0, read_buffer, sizeof(read_buffer));
+    printf("[OTA_DEBUG] OTA partition : %s @ (0x%lx)\n", update_partition->label, update_partition->address);
+    if (err == ESP_OK) {
+        printf("\n\n[OTA_DEBUG] Read block 0 after Attempting to close OTA file context\n");
+        for (int i = 0; i < sizeof(read_buffer); i++) {
+            printf("\nFLASHReadBlock0AfterFileClose[%d]=%02X ", i, read_buffer[i]);
+        }
+        printf("\n\n");
+    } else {
+        printf("[OTA_DEBUG] Failed to read flash memory after Attempting to close OTA file context!\n");
+    }
+
     /* Cleanup related to selected protocol. */
     if( otaDataInterface.cleanup != NULL )
     {
@@ -2514,6 +2531,15 @@ static IngestResult_t processDataBlock( OtaFileContext_t * pFileContext,
                                                                             pPayload,
                                                                             uBlockSize );
 
+            if (uBlockIndex == 0 && pPayload != NULL) {
+                printf("\n\n[OTA_FLASH] Block 0 written to flash (%u bytes):\n", uBlockSize);
+                for (uint32_t i = 0; i < 16; ++i) {
+                    printf("\nFLASHwrittenBlock0Data[%d]=%02X ", i, pPayload[i]);
+                    if ((i+1) % 16 == 0) printf("\n");
+                }
+                printf("\n\n");
+            }
+
             if( iBytesWritten < 0 )
             {
                 eIngestResult = IngestResultWriteBlockFailed;
@@ -2527,6 +2553,21 @@ static IngestResult_t processDataBlock( OtaFileContext_t * pFileContext,
                 pFileContext->blocksRemaining--;
                 eIngestResult = IngestResultAccepted_Continue;
                 *pCloseResult = OTA_PAL_COMBINE_ERR( OtaPalSuccess, 0 );
+                if (uBlockIndex == 0) {
+                    const esp_partition_t *update_partition = esp_ota_get_next_update_partition(NULL);
+                    uint8_t read_buffer[16];
+                    esp_err_t err = esp_partition_read(update_partition, 0, read_buffer, sizeof(read_buffer));
+                     printf("[OTA_DEBUG] OTA partition : %s @ (0x%lx)\n", update_partition->label, update_partition->address);
+                    if (err == ESP_OK) {
+                        printf("\n\nRead back from flash: \n\n");
+                        for (int i = 0; i < sizeof(read_buffer); i++) {
+                            printf("\nFLASHReadBlock0Data[%d]=%02X ", i, read_buffer[i]);
+                        }
+                        printf("\n\n");
+                    } else {
+                        printf("Failed to read flash memory!\n");
+                    }
+                }
             }
         }
         else
@@ -2629,6 +2670,21 @@ static IngestResult_t ingestDataBlockCleanup( OtaFileContext_t * pFileContext,
     {
         LogInfo( ( "Received final block of the update." ) );
 
+        // Read block 0 from flash after last block written
+        const esp_partition_t *update_partition = esp_ota_get_next_update_partition(NULL);
+        uint8_t read_buffer[16];
+        esp_err_t err = esp_partition_read(update_partition, 0, read_buffer, sizeof(read_buffer));
+         printf("[OTA_DEBUG] OTA partition : %s @ (0x%lx)\n", update_partition->label, update_partition->address);
+        if (err == ESP_OK) {
+            printf("\n\n[OTA_DEBUG] Read block 0 after final block:\n");
+            for (int i = 0; i < sizeof(read_buffer); i++) {
+                printf("\nFLASHReadBlock0AfterFinal[%d]=%02X ", i, read_buffer[i]);
+            }
+            printf("\n\n");
+        } else {
+            printf("[OTA_DEBUG] Failed to read flash memory after final block!\n");
+        }
+
         /* Stop the request timer. */
         ( void ) otaAgent.pOtaInterface->os.timer.stop( OtaRequestTimer );
 
@@ -2649,6 +2705,22 @@ static IngestResult_t ingestDataBlockCleanup( OtaFileContext_t * pFileContext,
             if( otaPalMainErr == OtaPalSuccess )
             {
                 LogInfo( ( "Received entire update and validated the signature." ) );
+
+                // Read block 0 from flash after receiving entire update and validated the signature.
+                const esp_partition_t *update_partition = esp_ota_get_next_update_partition(NULL);
+                uint8_t read_buffer[16];
+                esp_err_t err = esp_partition_read(update_partition, 0, read_buffer, sizeof(read_buffer));
+                printf("[OTA_DEBUG] OTA partition : %s @ (0x%lx)\n", update_partition->label, update_partition->address);
+                if (err == ESP_OK) {
+                    printf("\n\n[OTA_DEBUG] Read block 0 after receiving entire update and validated the signature:\n");
+                    for (int i = 0; i < sizeof(read_buffer); i++) {
+                        printf("\nFLASHReadBlock0AfterValSig[%d]=%02X ", i, read_buffer[i]);
+                    }
+                    printf("\n\n");
+                } else {
+                    printf("[OTA_DEBUG] Failed to read flash memory after receiving entire update and validated the signature!\n");
+                }
+
                 eIngestResult = IngestResultFileComplete;
             }
             else

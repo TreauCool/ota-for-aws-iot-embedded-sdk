@@ -210,6 +210,15 @@ bool OTA_CBOR_Decode_GetStreamResponseMessage( const uint8_t * pMessageBuffer,
                                                   *pPayload,
                                                   pPayloadSize,
                                                   NULL );
+        // Debug print: Dump all block data for block 0
+        if (CborNoError == cborResult && pBlockId && *pBlockId == 0 && pPayload && pPayloadSize && *pPayload) {
+            printf("\n\n[OTA_CBOR] Block 0 data (%zu bytes):\n", *pPayloadSize);
+            for (size_t i = 0; i < 16; ++i) {
+                printf("\nCBORBlock0Data[%d]=%02X ", i, (*pPayload)[i]);
+                if ((i+1) % 16 == 0) printf("\n");
+            }
+            printf("\n\n");
+        }
     }
 
     return CborNoError == cborResult;
